@@ -14,19 +14,8 @@ permissions:
 
 jobs:
   verify:
-    name: ${{ matrix.name }}
+    name: Verify
     runs-on: ubuntu-latest
-
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Formatting
-            task: check-format
-          - name: Build
-            task: assemble
-          - name: Tests
-            task: test
 
     steps:
       - name: Checkout repository
@@ -41,5 +30,5 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
 
-      - name: Run ${{ matrix.name }}
-        run: ./gradlew ${{ matrix.task }}
+      - name: Run formatting, build, and tests
+        run: ./gradlew check-format assemble test

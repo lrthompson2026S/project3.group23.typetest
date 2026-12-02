@@ -79,6 +79,7 @@ public class StateTest extends BaseTest
         assertEquals( "a", state.getTypedText() );
         assertEquals( 1, state.getCorrectCharacters() );
         assertEquals( 1, state.getIncorrectCharacters() );
+        assertEquals( 50.0, state.getAccuracy(), 0.000001 );
     }
 
     public void testCompleteWord()
@@ -93,6 +94,7 @@ public class StateTest extends BaseTest
 
         assertEquals( "house", state.getCurrentWord() );
         assertEquals( "", state.getTypedText() );
+        assertEquals( 1, state.getWordsTyped() );
     }
 
     public void testBack()
@@ -157,6 +159,8 @@ public class StateTest extends BaseTest
         assertEquals( "", state.getTypedText() );
         assertEquals( 0, state.getCorrectCharacters() );
         assertEquals( 0, state.getIncorrectCharacters() );
+        assertEquals( 0, state.getWordsTyped() );
+        assertEquals( 0.0, state.getAccuracy(), 0.000001 );
         assertEquals( '\0', state.getLastIncorrect() );
         assertEquals( "apple", state.getCurrentWord() );
         assertEquals( Screen.COUNTDOWN, state.getScreen() );
@@ -268,6 +272,26 @@ public class StateTest extends BaseTest
 
         assertEquals( "polymorphism", hard.getCurrentWord() );
         assertEquals( Screen.COUNTDOWN, hard.getScreen() );
+    }
+
+    public void testAccuracyAndCompletedWords()
+    {
+        State state = new State();
+
+        assertEquals( 0.0, state.getAccuracy(), 0.000001 );
+
+        for (char character : "apple".toCharArray())
+        {
+            state.type( character );
+        }
+        state.type( 'x' );
+        for (char character : "house".toCharArray())
+        {
+            state.type( character );
+        }
+
+        assertEquals( 2, state.getWordsTyped() );
+        assertEquals( 1000.0 / 11, state.getAccuracy(), 0.000001 );
     }
 
     public void testResultsNavigation()

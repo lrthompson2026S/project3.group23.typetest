@@ -23,6 +23,7 @@ public class State
     private char lastIncorrect;
     private int correctCharacters;
     private int incorrectCharacters;
+    private int wordsTyped;
     private double countDown;
 
     public State()
@@ -37,6 +38,7 @@ public class State
         typedText = "";
         correctCharacters = 0;
         incorrectCharacters = 0;
+        wordsTyped = 0;
         countDown = 0.0;
         lastIncorrect = 0;
     }
@@ -74,6 +76,19 @@ public class State
     public int getIncorrectCharacters()
     { return incorrectCharacters; }
 
+    public int getWordsTyped()
+    { return wordsTyped; }
+
+    public double getAccuracy()
+    {
+        int attemptedCharacters = correctCharacters + incorrectCharacters;
+        if ( attemptedCharacters == 0 )
+        {
+            return 0.0;
+        }
+        return (double) correctCharacters / attemptedCharacters * 100;
+    }
+
     public double getCountDown()
     { return countDown; }
 
@@ -110,6 +125,7 @@ public class State
                 lastIncorrect = 0;
                 correctCharacters = 0;
                 incorrectCharacters = 0;
+                wordsTyped = 0;
                 typedText = "";
                 screen = Screen.COUNTDOWN;
                 selectedOption = 0;
@@ -168,6 +184,7 @@ public class State
 
                 if ( typedText.length() == currentWord.length() )
                 {
+                    wordsTyped++;
                     advanceWord();
                 }
             }

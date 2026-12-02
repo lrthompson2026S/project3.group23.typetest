@@ -92,12 +92,20 @@ public class Display
     {
         console.append( "Results\n\n" );
 
-        console.append( "Correct: " )
-            .append( String.valueOf( state.getCorrectCharacters() ) )
+        console.append( "Words typed: " )
+            .append( String.valueOf( state.getWordsTyped() ) )
             .append( "\n" );
 
-        console.append( "Incorrect: " )
-            .append( String.valueOf( state.getIncorrectCharacters() ) )
+        console.append( "Accuracy: " )
+            .append( String.format( "%.1f%%", state.getAccuracy() ) )
+            .append( "\n" );
+
+        console.append( "High score (" )
+            .append( state.getDifficulty().name() )
+            .append( "): " )
+            .append( String.valueOf( state.getHighScore( state.getDifficulty() ) ) )
+            .append( " words, " )
+            .append( String.format( "%.1f%% accuracy", state.getHighScoreAccuracy( state.getDifficulty() ) ) )
             .append( "\n" );
 
         console.append( "\nPress Enter to return." );

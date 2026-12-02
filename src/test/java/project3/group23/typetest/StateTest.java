@@ -1,5 +1,9 @@
 package project3.group23.typetest;
 
+import java.util.UUID;
+import java.util.prefs.BackingStoreException;
+import java.util.prefs.Preferences;
+
 public class StateTest extends BaseTest
 {
     public void testInitial()
@@ -79,6 +83,7 @@ public class StateTest extends BaseTest
         assertEquals( "a", state.getTypedText() );
         assertEquals( 1, state.getCorrectCharacters() );
         assertEquals( 1, state.getIncorrectCharacters() );
+        assertEquals( 50.0, state.getAccuracy(), 0.000001 );
     }
 
     public void testCompleteWord()
@@ -93,6 +98,7 @@ public class StateTest extends BaseTest
 
         assertEquals( "house", state.getCurrentWord() );
         assertEquals( "", state.getTypedText() );
+        assertEquals( 1, state.getWordsTyped() );
     }
 
     public void testBack()
@@ -157,6 +163,8 @@ public class StateTest extends BaseTest
         assertEquals( "", state.getTypedText() );
         assertEquals( 0, state.getCorrectCharacters() );
         assertEquals( 0, state.getIncorrectCharacters() );
+        assertEquals( 0, state.getWordsTyped() );
+        assertEquals( 0.0, state.getAccuracy(), 0.000001 );
         assertEquals( '\0', state.getLastIncorrect() );
         assertEquals( "apple", state.getCurrentWord() );
         assertEquals( Screen.COUNTDOWN, state.getScreen() );
@@ -270,6 +278,26 @@ public class StateTest extends BaseTest
         assertEquals( Screen.COUNTDOWN, hard.getScreen() );
     }
 
+    public void testAccuracyAndCompletedWords()
+    {
+        State state = new State();
+
+        assertEquals( 0.0, state.getAccuracy(), 0.000001 );
+
+        for (char character : "apple".toCharArray())
+        {
+            state.type( character );
+        }
+        state.type( 'x' );
+        for (char character : "house".toCharArray())
+        {
+            state.type( character );
+        }
+
+        assertEquals( 2, state.getWordsTyped() );
+        assertEquals( 1000.0 / 11, state.getAccuracy(), 0.000001 );
+    }
+
     public void testResultsNavigation()
     {
         State state = new State();
@@ -285,6 +313,39 @@ public class StateTest extends BaseTest
 
         assertEquals( Screen.MAIN_MENU, state.getScreen() );
         assertEquals( 0, state.getSelectedOption() );
+    }
+
+    public void testHighScoresArePersistedPerDifficulty() throws BackingStoreException
+    {
+        Preferences preferences = Preferences
+            .userNodeForPackage( StateTest.class )
+            .node( "high-score-test-" + UUID.randomUUID() );
+
+        try
+        {
+            State state = new State( preferences );
+            assertEquals( 0, state.getHighScore( Difficulty.EASY ) );
+
+            finishRoundWithWords( state, Difficulty.MEDIUM, 2, 1 );
+            finishRoundWithWords( state, Difficulty.MEDIUM, 2 );
+            finishRoundWithWords( state, Difficulty.MEDIUM, 2, 1 );
+            finishRoundWithWords( state, Difficulty.MEDIUM, 1 );
+            finishRoundWithWords( state, Difficulty.EASY, 1 );
+
+            State reloadedState = new State( preferences );
+            assertEquals( 2, reloadedState.getHighScore( Difficulty.MEDIUM ) );
+            assertEquals( 100.0, reloadedState.getHighScoreAccuracy( Difficulty.MEDIUM ), 0.000001 );
+            assertEquals( 1, reloadedState.getHighScore( Difficulty.EASY ) );
+            assertEquals( 100.0, reloadedState.getHighScoreAccuracy( Difficulty.EASY ), 0.000001 );
+            assertEquals( 0, reloadedState.getHighScore( Difficulty.HARD ) );
+            assertEquals( 0.0, reloadedState.getHighScoreAccuracy( Difficulty.HARD ), 0.000001 );
+        }
+        finally
+        {
+            Preferences parent = preferences.parent();
+            preferences.removeNode();
+            parent.flush();
+        }
     }
 
     public void testInactiveScreensDoNotAdvanceTimer()
@@ -331,6 +392,38 @@ public class StateTest extends BaseTest
 
         assertEquals( Screen.MAIN_MENU, state.getScreen() );
         assertEquals( 0.0, state.getCountDown(), 0.000001 );
+    }
+
+    private void finishRoundWithWords( State state, Difficulty difficulty, int words )
+    { finishRoundWithWords( state, difficulty, words, 0 ); }
+
+    private void finishRoundWithWords( State state, Difficulty difficulty, int words, int errors )
+    {
+        state.setDifficulty( difficulty );
+        if ( state.getScreen() == Screen.RESULTS )
+        {
+            state.confirm();
+        }
+        state.confirm();
+        state.confirm();
+        state.update( 3.0 );
+        state.update( 0.5 );
+
+        for (int i = 0; i < errors; i++)
+        {
+            state.type( 'x' );
+        }
+
+        for (int i = 0; i < words; i++)
+        {
+            for (char character : state.getCurrentWord().toCharArray())
+            {
+                state.type( character );
+            }
+        }
+
+        state.update( 15.0 );
+        assertEquals( Screen.RESULTS, state.getScreen() );
     }
 
 }

@@ -1,7 +1,11 @@
 package project3.group23.typetest;
 
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.prefs.BackingStoreException;
+import java.util.prefs.Preferences;
 
 public class State
 {
@@ -11,7 +15,13 @@ public class State
     private static final List<String> MEDIUM_WORDS = List.of( "keyboard", "computer", "practice", "language" );
     private static final List<String> HARD_WORDS = List
         .of( "polymorphism", "synchronization", "implementation", "characterization" );
+    private static final String HIGH_SCORE_KEY_PREFIX = "highScore.";
 
+    private record HighScore(int wordsTyped, double accuracy) {
+    }
+
+    private final Preferences highScorePreferences;
+    private final Map<Difficulty, HighScore> highScores = new EnumMap<>( Difficulty.class );
     private long generation;
     private boolean dirty;
     private boolean running;
@@ -23,10 +33,24 @@ public class State
     private char lastIncorrect;
     private int correctCharacters;
     private int incorrectCharacters;
+    private int wordsTyped;
     private double countDown;
 
     public State()
+    { this( Preferences.userNodeForPackage( State.class ).node( "highScores" ) ); }
+
+    State(Preferences highScorePreferences)
     {
+        this.highScorePreferences = Objects.requireNonNull( highScorePreferences, "highScorePreferences" );
+        for (Difficulty level : Difficulty.values())
+        {
+            highScores.put(
+                level,
+                new HighScore(
+                    highScorePreferences.getInt( highScoreKey( level ), 0 ),
+                    highScorePreferences.getDouble( highScoreAccuracyKey( level ), 0.0 ) ) );
+        }
+
         generation = 0;
         dirty = false;
         running = true;
@@ -37,6 +61,7 @@ public class State
         typedText = "";
         correctCharacters = 0;
         incorrectCharacters = 0;
+        wordsTyped = 0;
         countDown = 0.0;
         lastIncorrect = 0;
     }
@@ -74,6 +99,25 @@ public class State
     public int getIncorrectCharacters()
     { return incorrectCharacters; }
 
+    public int getWordsTyped()
+    { return wordsTyped; }
+
+    public int getHighScore( Difficulty difficulty )
+    { return highScores.get( Objects.requireNonNull( difficulty, "difficulty" ) ).wordsTyped(); }
+
+    public double getHighScoreAccuracy( Difficulty difficulty )
+    { return highScores.get( Objects.requireNonNull( difficulty, "difficulty" ) ).accuracy(); }
+
+    public double getAccuracy()
+    {
+        int attemptedCharacters = correctCharacters + incorrectCharacters;
+        if ( attemptedCharacters == 0 )
+        {
+            return 0.0;
+        }
+        return (double) correctCharacters / attemptedCharacters * 100;
+    }
+
     public double getCountDown()
     { return countDown; }
 
@@ -110,6 +154,7 @@ public class State
                 lastIncorrect = 0;
                 correctCharacters = 0;
                 incorrectCharacters = 0;
+                wordsTyped = 0;
                 typedText = "";
                 screen = Screen.COUNTDOWN;
                 selectedOption = 0;
@@ -168,6 +213,7 @@ public class State
 
                 if ( typedText.length() == currentWord.length() )
                 {
+                    wordsTyped++;
                     advanceWord();
                 }
             }
@@ -240,6 +286,7 @@ public class State
             {
                 countDown = 0;
                 screen = Screen.RESULTS;
+                saveHighScore();
             }
         }
         markDirty();
@@ -263,6 +310,36 @@ public class State
             case HARD -> HARD_WORDS;
         };
     }
+
+    private void saveHighScore()
+    {
+        HighScore previous = highScores.get( difficulty );
+        double accuracy = getAccuracy();
+        if ( wordsTyped == 0
+            || wordsTyped < previous.wordsTyped()
+            || (wordsTyped == previous.wordsTyped() && accuracy <= previous.accuracy()) )
+        {
+            return;
+        }
+
+        highScores.put( difficulty, new HighScore( wordsTyped, accuracy ) );
+        highScorePreferences.putInt( highScoreKey( difficulty ), wordsTyped );
+        highScorePreferences.putDouble( highScoreAccuracyKey( difficulty ), accuracy );
+        try
+        {
+            highScorePreferences.flush();
+        }
+        catch (BackingStoreException exception)
+        {
+            throw new IllegalStateException( "Unable to save high scores", exception );
+        }
+    }
+
+    private String highScoreKey( Difficulty difficulty )
+    { return HIGH_SCORE_KEY_PREFIX + difficulty.name(); }
+
+    private String highScoreAccuracyKey( Difficulty difficulty )
+    { return highScoreKey( difficulty ) + ".accuracy"; }
 
     private void markDirty()
     { dirty = true; }

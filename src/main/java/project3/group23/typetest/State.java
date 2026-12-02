@@ -1,8 +1,5 @@
 package project3.group23.typetest;
 
-import java.io.BufferedReader;
-import java.io.File;
-import java.io.FileReader;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,19 +12,16 @@ public class State
     private static final List<String> MAIN_MENU_OPTIONS = List.of( "Start", "Quit" );
     private static final List<String> DIFFICULTY_OPTIONS = List.of( "Easy", "Medium", "Hard" );
     private static final List<String> EASY_WORDS = getFileWords(
-    "assets/words.easy.txt",
-            List.of("cat", "dog", "run", "tree", "book")
-        );
+        "assets/words.easy.txt",
+        List.of( "cat", "dog", "run", "tree", "book" ) );
 
     private static final List<String> MEDIUM_WORDS = getFileWords(
         "assets/words.medium.txt",
-        List.of("computer", "window", "keyboard", "program")
-    );
+        List.of( "computer", "window", "keyboard", "program" ) );
 
     private static final List<String> HARD_WORDS = getFileWords(
         "assets/words.hard.txt",
-        List.of("architecture", "implementation", "synchronization")
-    );
+        List.of( "architecture", "implementation", "synchronization" ) );
     private static final String HIGH_SCORE_KEY_PREFIX = "highScore.";
 
     private record HighScore(int wordsTyped, double accuracy) {
@@ -103,7 +97,7 @@ public class State
     { return difficulty; }
 
     public String getCurrentWord()
-    { return currentWordList.get(currentWord); }
+    { return currentWordList.get( currentWord ); }
 
     public String getTypedText()
     { return typedText; }
@@ -259,7 +253,7 @@ public class State
 
     public void advanceWord()
     {
-        int nextWord =  currentWord + 1;
+        int nextWord = currentWord + 1;
         currentWord = nextWord % currentWordList.size();
         typedText = "";
         markDirty();
@@ -319,14 +313,15 @@ public class State
 
     private List<String> wordsForDifficulty()
     {
-        List<String> result =  switch (difficulty)
-        {
-            case EASY -> EASY_WORDS;
-            case MEDIUM -> MEDIUM_WORDS;
-            case HARD -> HARD_WORDS;
-        };
+        List<String> result = new ArrayList<>(
+            switch (difficulty)
+            {
+                case EASY -> EASY_WORDS;
+                case MEDIUM -> MEDIUM_WORDS;
+                case HARD -> HARD_WORDS;
+            } );
 
-        Collections.shuffle(result);
+        Collections.shuffle( result );
         return result;
     }
 
@@ -363,7 +358,7 @@ public class State
     private void markDirty()
     { dirty = true; }
 
-    private static List<String> getFileWords(
+    static List<String> getFileWords(
         String filePath,
         List<String> fallback )
     {
@@ -378,7 +373,7 @@ public class State
                 .distinct()
                 .toList();
         }
-        catch ( IOException | SecurityException exception )
+        catch (IOException | SecurityException exception)
         {
             words = fallback;
         }

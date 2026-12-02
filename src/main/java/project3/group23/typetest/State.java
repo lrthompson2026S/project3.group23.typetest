@@ -1,9 +1,12 @@
 package project3.group23.typetest;
 
-import java.util.EnumMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileReader;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
 
@@ -11,10 +14,20 @@ public class State
 {
     private static final List<String> MAIN_MENU_OPTIONS = List.of( "Start", "Quit" );
     private static final List<String> DIFFICULTY_OPTIONS = List.of( "Easy", "Medium", "Hard" );
-    private static final List<String> EASY_WORDS = List.of( "apple", "house", "river", "table" );
-    private static final List<String> MEDIUM_WORDS = List.of( "keyboard", "computer", "practice", "language" );
-    private static final List<String> HARD_WORDS = List
-        .of( "polymorphism", "synchronization", "implementation", "characterization" );
+    private static final List<String> EASY_WORDS = getFileWords(
+    "assets/words.easy.txt",
+            List.of("cat", "dog", "run", "tree", "book")
+        );
+
+    private static final List<String> MEDIUM_WORDS = getFileWords(
+        "assets/words.medium.txt",
+        List.of("computer", "window", "keyboard", "program")
+    );
+
+    private static final List<String> HARD_WORDS = getFileWords(
+        "assets/words.hard.txt",
+        List.of("architecture", "implementation", "synchronization")
+    );
     private static final String HIGH_SCORE_KEY_PREFIX = "highScore.";
 
     private record HighScore(int wordsTyped, double accuracy) {
@@ -28,7 +41,8 @@ public class State
     private Screen screen;
     private int selectedOption;
     private Difficulty difficulty;
-    private String currentWord;
+    private int currentWord;
+    private List<String> currentWordList;
     private String typedText;
     private char lastIncorrect;
     private int correctCharacters;
@@ -57,7 +71,8 @@ public class State
         screen = Screen.MAIN_MENU;
         selectedOption = 0;
         difficulty = Difficulty.EASY;
-        currentWord = EASY_WORDS.getFirst();
+        currentWordList = wordsForDifficulty();
+        currentWord = 0;
         typedText = "";
         correctCharacters = 0;
         incorrectCharacters = 0;
@@ -88,7 +103,7 @@ public class State
     { return difficulty; }
 
     public String getCurrentWord()
-    { return currentWord; }
+    { return currentWordList.get(currentWord); }
 
     public String getTypedText()
     { return typedText; }
@@ -150,7 +165,8 @@ public class State
                 break;
             case DIFFICULTY_MENU :
                 setDifficulty( Difficulty.values()[selectedOption] );
-                currentWord = wordsForDifficulty().getFirst();
+                currentWordList = wordsForDifficulty();
+                currentWord = 0;
                 lastIncorrect = 0;
                 correctCharacters = 0;
                 incorrectCharacters = 0;
@@ -202,6 +218,7 @@ public class State
 
     public void type( char character )
     {
+        String currentWord = getCurrentWord();
         if ( typedText.length() < currentWord.length() )
         {
             char expected = currentWord.charAt( typedText.length() );
@@ -242,9 +259,8 @@ public class State
 
     public void advanceWord()
     {
-        List<String> words = wordsForDifficulty();
-        int nextWord = words.indexOf( currentWord ) + 1;
-        currentWord = words.get( nextWord % words.size() );
+        int nextWord =  currentWord + 1;
+        currentWord = nextWord % currentWordList.size();
         typedText = "";
         markDirty();
     }
@@ -303,12 +319,15 @@ public class State
 
     private List<String> wordsForDifficulty()
     {
-        return switch (difficulty)
+        List<String> result =  switch (difficulty)
         {
             case EASY -> EASY_WORDS;
             case MEDIUM -> MEDIUM_WORDS;
             case HARD -> HARD_WORDS;
         };
+
+        Collections.shuffle(result);
+        return result;
     }
 
     private void saveHighScore()
@@ -343,4 +362,27 @@ public class State
 
     private void markDirty()
     { dirty = true; }
+
+    private static List<String> getFileWords(
+        String filePath,
+        List<String> fallback )
+    {
+        List<String> words;
+
+        try
+        {
+            words = Files.readAllLines( Path.of( filePath ) )
+                .stream()
+                .map( String::strip )
+                .filter( word -> !word.isEmpty() )
+                .distinct()
+                .toList();
+        }
+        catch ( IOException | SecurityException exception )
+        {
+            words = fallback;
+        }
+
+        return new ArrayList<>( words.isEmpty() ? fallback : words );
+    }
 }

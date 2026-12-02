@@ -100,6 +100,14 @@ public class Display
             .append( String.format( "%.1f%%", state.getAccuracy() ) )
             .append( "\n" );
 
+        console.append( "High score (" )
+            .append( state.getDifficulty().name() )
+            .append( "): " )
+            .append( String.valueOf( state.getHighScore( state.getDifficulty() ) ) )
+            .append( " words, " )
+            .append( String.format( "%.1f%% accuracy", state.getHighScoreAccuracy( state.getDifficulty() ) ) )
+            .append( "\n" );
+
         console.append( "\nPress Enter to return." );
     }
 }

@@ -395,13 +395,15 @@ public class StateTest extends BaseTest
     }
 
     private void finishRoundWithWords( State state, Difficulty difficulty, int words )
-    {
-        finishRoundWithWords( state, difficulty, words, 0 );
-    }
+    { finishRoundWithWords( state, difficulty, words, 0 ); }
 
     private void finishRoundWithWords( State state, Difficulty difficulty, int words, int errors )
     {
         state.setDifficulty( difficulty );
+        if ( state.getScreen() == Screen.RESULTS )
+        {
+            state.confirm();
+        }
         state.confirm();
         state.confirm();
         state.update( 3.0 );

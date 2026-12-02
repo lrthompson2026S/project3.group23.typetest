@@ -17,8 +17,8 @@ public class State
         .of( "polymorphism", "synchronization", "implementation", "characterization" );
     private static final String HIGH_SCORE_KEY_PREFIX = "highScore.";
 
-    private record HighScore( int wordsTyped, double accuracy )
-    { }
+    private record HighScore(int wordsTyped, double accuracy) {
+    }
 
     private final Preferences highScorePreferences;
     private final Map<Difficulty, HighScore> highScores = new EnumMap<>( Difficulty.class );
@@ -37,11 +37,9 @@ public class State
     private double countDown;
 
     public State()
-    {
-        this( Preferences.userNodeForPackage( State.class ).node( "highScores" ) );
-    }
+    { this( Preferences.userNodeForPackage( State.class ).node( "highScores" ) ); }
 
-    State( Preferences highScorePreferences )
+    State(Preferences highScorePreferences)
     {
         this.highScorePreferences = Objects.requireNonNull( highScorePreferences, "highScorePreferences" );
         for (Difficulty level : Difficulty.values())

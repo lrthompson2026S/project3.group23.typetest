@@ -31,13 +31,21 @@ public class ControllerTest extends BaseTest
         Controller controller = new Controller( state );
         Queue<Action> actions = new Queue<>();
 
-        actions.enqueue( new Action( Action.Type.CHARACTER, 'a' ) );
-        actions.enqueue( new Action( Action.Type.BACKSPACE ) );
+        char expected = state.getCurrentWord().charAt( 0 );
+
+        actions.enqueue(
+            new Action( Action.Type.CHARACTER, expected ) );
+        actions.enqueue(
+            new Action( Action.Type.BACKSPACE ) );
 
         controller.process( actions );
 
-        assertEquals( "a", state.getTypedText() );
+        assertEquals(
+            String.valueOf( expected ),
+            state.getTypedText() );
         assertEquals( 1, state.getCorrectCharacters() );
+        assertEquals( 0, state.getIncorrectCharacters() );
+        assertTrue( actions.isEmpty() );
     }
 
     public void testUnsupportedCharacterIgnored()
@@ -58,6 +66,8 @@ public class ControllerTest extends BaseTest
 
         assertEquals( "", state.getTypedText() );
         assertEquals( 0, state.getIncorrectCharacters() );
+        assertEquals( 0, state.getCorrectCharacters() );
+        assertTrue( actions.isEmpty() );
     }
 
     public void testControllerGameplay()
@@ -79,14 +89,22 @@ public class ControllerTest extends BaseTest
         state.update( 3.0 );
         state.update( 0.5 );
 
-        actions.enqueue( new Action( Action.Type.CHARACTER, 'x' ) );
-        actions.enqueue( new Action( Action.Type.CHARACTER, 'a' ) );
+        char expected = state.getCurrentWord().charAt( 0 );
+        char incorrect = expected == 'x' ? 'y' : 'x';
+
+        actions.enqueue(
+            new Action( Action.Type.CHARACTER, incorrect ) );
+        actions.enqueue(
+            new Action( Action.Type.CHARACTER, expected ) );
 
         controller.process( actions );
 
-        assertEquals( "a", state.getTypedText() );
+        assertEquals(
+            String.valueOf( expected ),
+            state.getTypedText() );
         assertEquals( 1, state.getIncorrectCharacters() );
         assertEquals( 1, state.getCorrectCharacters() );
         assertEquals( '\0', state.getLastIncorrect() );
+        assertTrue( actions.isEmpty() );
     }
 }

@@ -1,5 +1,12 @@
+
 package project3.group23.typetest;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.prefs.BackingStoreException;
 import java.util.prefs.Preferences;
@@ -14,7 +21,7 @@ public class StateTest extends BaseTest
         assertEquals( Screen.MAIN_MENU, state.getScreen() );
         assertEquals( 0, state.getSelectedOption() );
         assertEquals( Difficulty.EASY, state.getDifficulty() );
-        assertEquals( "apple", state.getCurrentWord() );
+        assertFalse( state.getCurrentWord().isEmpty() );
         assertEquals( "", state.getTypedText() );
         assertEquals( 0, state.getGeneration() );
     }
@@ -44,43 +51,52 @@ public class StateTest extends BaseTest
     public void testDifficulty()
     {
         State state = new State();
+
         state.confirm();
         state.moveSelection( 1 );
         state.confirm();
 
-        assertTrue( state.getDifficulty() == Difficulty.MEDIUM );
-        assertTrue( state.getScreen() == Screen.COUNTDOWN );
-        assertTrue( state.getCountDown() == 3.0 );
+        assertEquals( Difficulty.MEDIUM, state.getDifficulty() );
+        assertEquals( Screen.COUNTDOWN, state.getScreen() );
+        assertEquals( 3.0, state.getCountDown(), 0.000001 );
         assertEquals( 0, state.getSelectedOption() );
     }
 
     public void testCountdown()
     {
         State state = new State();
+
         state.confirm();
         state.confirm();
 
         state.update( 3.0 );
-        assertTrue( state.getScreen() == Screen.GO_SCREEN );
-        assertTrue( state.getCountDown() == 0.5 );
+
+        assertEquals( Screen.GO_SCREEN, state.getScreen() );
+        assertEquals( 0.5, state.getCountDown(), 0.000001 );
 
         state.update( 0.5 );
-        assertTrue( state.getScreen() == Screen.TYPING );
-        assertTrue( state.getCountDown() == 15.0 );
+
+        assertEquals( Screen.TYPING, state.getScreen() );
+        assertEquals( 15.0, state.getCountDown(), 0.000001 );
 
         state.update( 15.0 );
-        assertTrue( state.getScreen() == Screen.RESULTS );
-        assertTrue( state.getCountDown() == 0.0 );
+
+        assertEquals( Screen.RESULTS, state.getScreen() );
+        assertEquals( 0.0, state.getCountDown(), 0.000001 );
     }
 
     public void testTyping()
     {
         State state = new State();
 
-        state.type( 'a' );
-        state.type( 'x' );
+        char expected = state.getCurrentWord().charAt( 0 );
 
-        assertEquals( "a", state.getTypedText() );
+        state.type( incorrectCharacter( expected ) );
+        state.type( expected );
+
+        assertEquals(
+            String.valueOf( expected ),
+            state.getTypedText() );
         assertEquals( 1, state.getCorrectCharacters() );
         assertEquals( 1, state.getIncorrectCharacters() );
         assertEquals( 50.0, state.getAccuracy(), 0.000001 );
@@ -90,28 +106,32 @@ public class StateTest extends BaseTest
     {
         State state = new State();
 
-        state.type( 'a' );
-        state.type( 'p' );
-        state.type( 'p' );
-        state.type( 'l' );
-        state.type( 'e' );
+        String word = state.getCurrentWord();
 
-        assertEquals( "house", state.getCurrentWord() );
+        for (char character : word.toCharArray())
+        {
+            state.type( character );
+        }
+
+        assertFalse( state.getCurrentWord().isEmpty() );
         assertEquals( "", state.getTypedText() );
         assertEquals( 1, state.getWordsTyped() );
+        assertEquals(
+            word.length(),
+            state.getCorrectCharacters() );
     }
 
     public void testBack()
     {
         State state = new State();
-        state.confirm();
-        state.confirm();
 
+        state.confirm();
+        state.confirm();
         state.back();
 
-        assertTrue( state.getScreen() == Screen.MAIN_MENU );
+        assertEquals( Screen.MAIN_MENU, state.getScreen() );
         assertEquals( 0, state.getSelectedOption() );
-        assertTrue( state.getCountDown() == 0.0 );
+        assertEquals( 0.0, state.getCountDown(), 0.000001 );
     }
 
     public void testGeneration()
@@ -133,14 +153,21 @@ public class StateTest extends BaseTest
     {
         State state = new State();
 
-        state.type( 'x' );
-        assertEquals( 'x', state.getLastIncorrect() );
+        char expected = state.getCurrentWord().charAt( 0 );
+        char incorrect = incorrectCharacter( expected );
+
+        state.type( incorrect );
+
+        assertEquals( incorrect, state.getLastIncorrect() );
         assertEquals( "", state.getTypedText() );
         assertEquals( 1, state.getIncorrectCharacters() );
 
-        state.type( 'a' );
+        state.type( expected );
+
         assertEquals( '\0', state.getLastIncorrect() );
-        assertEquals( "a", state.getTypedText() );
+        assertEquals(
+            String.valueOf( expected ),
+            state.getTypedText() );
         assertEquals( 1, state.getCorrectCharacters() );
         assertEquals( 1, state.getIncorrectCharacters() );
     }
@@ -148,13 +175,16 @@ public class StateTest extends BaseTest
     public void testRoundResets()
     {
         State state = new State();
+
         state.confirm();
         state.confirm();
         state.update( 3.0 );
         state.update( 0.5 );
 
-        state.type( 'a' );
-        state.type( 'x' );
+        char expected = state.getCurrentWord().charAt( 0 );
+
+        state.type( incorrectCharacter( expected ) );
+        state.type( expected );
 
         state.back();
         state.confirm();
@@ -166,7 +196,7 @@ public class StateTest extends BaseTest
         assertEquals( 0, state.getWordsTyped() );
         assertEquals( 0.0, state.getAccuracy(), 0.000001 );
         assertEquals( '\0', state.getLastIncorrect() );
-        assertEquals( "apple", state.getCurrentWord() );
+        assertFalse( state.getCurrentWord().isEmpty() );
         assertEquals( Screen.COUNTDOWN, state.getScreen() );
     }
 
@@ -181,7 +211,9 @@ public class StateTest extends BaseTest
         }
         catch (NullPointerException exception)
         {
-            assertEquals( Difficulty.EASY, state.getDifficulty() );
+            assertEquals(
+                Difficulty.EASY,
+                state.getDifficulty() );
         }
     }
 
@@ -216,6 +248,7 @@ public class StateTest extends BaseTest
     public void testConfirmIgnoredWhileTyping()
     {
         State state = new State();
+
         state.confirm();
         state.confirm();
         state.update( 3.0 );
@@ -230,17 +263,21 @@ public class StateTest extends BaseTest
     {
         State state = new State();
 
-        state.advanceWord();
-        assertEquals( "house", state.getCurrentWord() );
+        String first = state.getCurrentWord();
+        Set<String> visited = new HashSet<>();
 
-        state.advanceWord();
-        assertEquals( "river", state.getCurrentWord() );
+        do
+        {
+            assertTrue(
+                visited.add( state.getCurrentWord() ) );
 
-        state.advanceWord();
-        assertEquals( "table", state.getCurrentWord() );
+            state.advanceWord();
 
-        state.advanceWord();
-        assertEquals( "apple", state.getCurrentWord() );
+            assertTrue( visited.size() <= 10000 );
+        } while (!first.equals( state.getCurrentWord() ));
+
+        assertTrue( visited.size() > 1 );
+        assertEquals( first, state.getCurrentWord() );
     }
 
     public void testStopIdempotent()
@@ -248,8 +285,11 @@ public class StateTest extends BaseTest
         State state = new State();
 
         state.stop();
+
         assertFalse( state.isRunning() );
+
         state.endGeneration();
+
         assertEquals( 1, state.getGeneration() );
 
         state.stop();
@@ -261,21 +301,22 @@ public class StateTest extends BaseTest
 
     public void testDifficultyStartingWords()
     {
-        State medium = new State();
-        medium.setDifficulty( Difficulty.MEDIUM );
-        medium.confirm();
-        medium.confirm();
+        for (Difficulty difficulty : Difficulty.values())
+        {
+            State state = new State();
 
-        assertEquals( "keyboard", medium.getCurrentWord() );
-        assertEquals( Screen.COUNTDOWN, medium.getScreen() );
+            state.setDifficulty( difficulty );
+            state.confirm();
+            state.confirm();
 
-        State hard = new State();
-        hard.setDifficulty( Difficulty.HARD );
-        hard.confirm();
-        hard.confirm();
-
-        assertEquals( "polymorphism", hard.getCurrentWord() );
-        assertEquals( Screen.COUNTDOWN, hard.getScreen() );
+            assertEquals(
+                difficulty,
+                state.getDifficulty() );
+            assertFalse( state.getCurrentWord().isEmpty() );
+            assertEquals(
+                Screen.COUNTDOWN,
+                state.getScreen() );
+        }
     }
 
     public void testAccuracyAndCompletedWords()
@@ -284,23 +325,40 @@ public class StateTest extends BaseTest
 
         assertEquals( 0.0, state.getAccuracy(), 0.000001 );
 
-        for (char character : "apple".toCharArray())
+        int characters = 0;
+
+        for (int i = 0; i < 2; i++)
         {
-            state.type( character );
-        }
-        state.type( 'x' );
-        for (char character : "house".toCharArray())
-        {
-            state.type( character );
+            String word = state.getCurrentWord();
+
+            characters += word.length();
+
+            for (char character : word.toCharArray())
+            {
+                state.type( character );
+            }
         }
 
+        state.type(
+            incorrectCharacter(
+                state.getCurrentWord().charAt( 0 ) ) );
+
         assertEquals( 2, state.getWordsTyped() );
-        assertEquals( 1000.0 / 11, state.getAccuracy(), 0.000001 );
+        assertEquals(
+            characters,
+            state.getCorrectCharacters() );
+        assertEquals( 1, state.getIncorrectCharacters() );
+
+        assertEquals(
+            100.0 * characters / (characters + 1),
+            state.getAccuracy(),
+            0.000001 );
     }
 
     public void testResultsNavigation()
     {
         State state = new State();
+
         state.confirm();
         state.confirm();
         state.update( 3.0 );
@@ -315,36 +373,84 @@ public class StateTest extends BaseTest
         assertEquals( 0, state.getSelectedOption() );
     }
 
-    public void testHighScoresArePersistedPerDifficulty() throws BackingStoreException
+    public void testHighScoresArePersistedPerDifficulty()
+        throws BackingStoreException
     {
-        Preferences preferences = Preferences
-            .userNodeForPackage( StateTest.class )
-            .node( "high-score-test-" + UUID.randomUUID() );
+        Preferences preferences = createTestPreferences();
 
         try
         {
             State state = new State( preferences );
-            assertEquals( 0, state.getHighScore( Difficulty.EASY ) );
 
-            finishRoundWithWords( state, Difficulty.MEDIUM, 2, 1 );
-            finishRoundWithWords( state, Difficulty.MEDIUM, 2 );
-            finishRoundWithWords( state, Difficulty.MEDIUM, 2, 1 );
-            finishRoundWithWords( state, Difficulty.MEDIUM, 1 );
-            finishRoundWithWords( state, Difficulty.EASY, 1 );
+            assertEquals(
+                0,
+                state.getHighScore( Difficulty.EASY ) );
+
+            finishRoundWithWords(
+                state,
+                Difficulty.MEDIUM,
+                2,
+                1 );
+
+            finishRoundWithWords(
+                state,
+                Difficulty.MEDIUM,
+                2 );
+
+            finishRoundWithWords(
+                state,
+                Difficulty.MEDIUM,
+                2,
+                1 );
+
+            finishRoundWithWords(
+                state,
+                Difficulty.MEDIUM,
+                1 );
+
+            finishRoundWithWords(
+                state,
+                Difficulty.EASY,
+                1 );
 
             State reloadedState = new State( preferences );
-            assertEquals( 2, reloadedState.getHighScore( Difficulty.MEDIUM ) );
-            assertEquals( 100.0, reloadedState.getHighScoreAccuracy( Difficulty.MEDIUM ), 0.000001 );
-            assertEquals( 1, reloadedState.getHighScore( Difficulty.EASY ) );
-            assertEquals( 100.0, reloadedState.getHighScoreAccuracy( Difficulty.EASY ), 0.000001 );
-            assertEquals( 0, reloadedState.getHighScore( Difficulty.HARD ) );
-            assertEquals( 0.0, reloadedState.getHighScoreAccuracy( Difficulty.HARD ), 0.000001 );
+
+            assertEquals(
+                2,
+                reloadedState.getHighScore(
+                    Difficulty.MEDIUM ) );
+
+            assertEquals(
+                100.0,
+                reloadedState.getHighScoreAccuracy(
+                    Difficulty.MEDIUM ),
+                0.000001 );
+
+            assertEquals(
+                1,
+                reloadedState.getHighScore(
+                    Difficulty.EASY ) );
+
+            assertEquals(
+                100.0,
+                reloadedState.getHighScoreAccuracy(
+                    Difficulty.EASY ),
+                0.000001 );
+
+            assertEquals(
+                0,
+                reloadedState.getHighScore(
+                    Difficulty.HARD ) );
+
+            assertEquals(
+                0.0,
+                reloadedState.getHighScoreAccuracy(
+                    Difficulty.HARD ),
+                0.000001 );
         }
         finally
         {
-            Preferences parent = preferences.parent();
-            preferences.removeNode();
-            parent.flush();
+            removeTestPreferences( preferences );
         }
     }
 
@@ -353,11 +459,15 @@ public class StateTest extends BaseTest
         State state = new State();
 
         double beforeCD = state.getCountDown();
+
         state.update( 100.0 );
         state.endGeneration();
 
         assertEquals( Screen.MAIN_MENU, state.getScreen() );
-        assertEquals( beforeCD, state.getCountDown(), 0.000001 );
+        assertEquals(
+            beforeCD,
+            state.getCountDown(),
+            0.000001 );
         assertEquals( 0, state.getGeneration() );
 
         state.confirm();
@@ -369,12 +479,13 @@ public class StateTest extends BaseTest
         assertEquals( Screen.RESULTS, state.getScreen() );
 
         state.endGeneration();
+
         long generation = state.getGeneration();
 
         state.update( 100.0 );
         state.endGeneration();
 
-        assertEquals( 0.0, state.getCountDown(), 0.00001 );
+        assertEquals( 0.0, state.getCountDown(), 0.000001 );
         assertEquals( generation, state.getGeneration() );
     }
 
@@ -394,16 +505,605 @@ public class StateTest extends BaseTest
         assertEquals( 0.0, state.getCountDown(), 0.000001 );
     }
 
-    private void finishRoundWithWords( State state, Difficulty difficulty, int words )
-    { finishRoundWithWords( state, difficulty, words, 0 ); }
+    // --------------------------------------------------
+    // Word file tests
+    // --------------------------------------------------
 
-    private void finishRoundWithWords( State state, Difficulty difficulty, int words, int errors )
+    public void testLoadWordFile() throws IOException
+    {
+        Path file = Files.createTempFile( "words", ".txt" );
+
+        try
+        {
+            Files.writeString( file, "cat\ndog\nbird\n" );
+
+            assertEquals(
+                List.of( "cat", "dog", "bird" ),
+                State.getFileWords(
+                    file.toString(),
+                    List.of( "fallback" ) ) );
+        }
+        finally
+        {
+            Files.deleteIfExists( file );
+        }
+    }
+
+    public void testMissingWordFile() throws IOException
+    {
+        Path file = Files.createTempFile( "words", ".txt" );
+
+        Files.delete( file );
+
+        List<String> fallback = List.of( "cat", "dog" );
+
+        assertEquals(
+            fallback,
+            State.getFileWords(
+                file.toString(),
+                fallback ) );
+    }
+
+    public void testEmptyWordFile() throws IOException
+    {
+        Path file = Files.createTempFile( "words", ".txt" );
+
+        try
+        {
+            List<String> fallback = List.of( "cat", "dog" );
+
+            assertEquals(
+                fallback,
+                State.getFileWords(
+                    file.toString(),
+                    fallback ) );
+        }
+        finally
+        {
+            Files.deleteIfExists( file );
+        }
+    }
+
+    public void testWhitespaceOnlyWordFile() throws IOException
+    {
+        Path file = Files.createTempFile( "words", ".txt" );
+
+        try
+        {
+            Files.writeString( file, "   \n\t\n  \r\n" );
+
+            List<String> fallback = List.of( "cat", "dog" );
+
+            assertEquals(
+                fallback,
+                State.getFileWords(
+                    file.toString(),
+                    fallback ) );
+        }
+        finally
+        {
+            Files.deleteIfExists( file );
+        }
+    }
+
+    public void testWordFileFiltering() throws IOException
+    {
+        Path file = Files.createTempFile( "words", ".txt" );
+
+        try
+        {
+            Files.writeString(
+                file,
+                " cat \n\n dog\ncat\n   \nbird\n" );
+
+            assertEquals(
+                List.of( "cat", "dog", "bird" ),
+                State.getFileWords(
+                    file.toString(),
+                    List.of( "fallback" ) ) );
+        }
+        finally
+        {
+            Files.deleteIfExists( file );
+        }
+    }
+
+    public void testWordFilePreservesSpaces() throws IOException
+    {
+        Path file = Files.createTempFile( "words", ".txt" );
+
+        try
+        {
+            Files.writeString(
+                file,
+                "hello world\nsome text\n" );
+
+            assertEquals(
+                List.of( "hello world", "some text" ),
+                State.getFileWords(
+                    file.toString(),
+                    List.of( "fallback" ) ) );
+        }
+        finally
+        {
+            Files.deleteIfExists( file );
+        }
+    }
+
+    public void testWindowsLineEndings() throws IOException
+    {
+        Path file = Files.createTempFile( "words", ".txt" );
+
+        try
+        {
+            Files.writeString(
+                file,
+                "cat\r\ndog\r\nbird\r\n" );
+
+            assertEquals(
+                List.of( "cat", "dog", "bird" ),
+                State.getFileWords(
+                    file.toString(),
+                    List.of( "fallback" ) ) );
+        }
+        finally
+        {
+            Files.deleteIfExists( file );
+        }
+    }
+
+    public void testCorruptedWordFile() throws IOException
+    {
+        Path file = Files.createTempFile( "words", ".txt" );
+
+        try
+        {
+            Files.write(
+                file,
+                new byte[]{
+                        (byte) 0xC3,
+                        (byte) 0x28
+                } );
+
+            List<String> fallback = List.of( "cat", "dog" );
+
+            assertEquals(
+                fallback,
+                State.getFileWords(
+                    file.toString(),
+                    fallback ) );
+        }
+        finally
+        {
+            Files.deleteIfExists( file );
+        }
+    }
+
+    public void testFallbackIsMutable() throws IOException
+    {
+        Path file = Files.createTempFile( "words", ".txt" );
+
+        Files.delete( file );
+
+        List<String> fallback = List.of( "cat", "dog" );
+
+        List<String> result = State.getFileWords(
+            file.toString(),
+            fallback );
+
+        result.add( "bird" );
+
+        assertEquals( 3, result.size() );
+        assertEquals( 2, fallback.size() );
+    }
+
+    public void testLoadedListIsMutable() throws IOException
+    {
+        Path file = Files.createTempFile( "words", ".txt" );
+
+        try
+        {
+            Files.writeString( file, "cat\ndog\n" );
+
+            List<String> result = State.getFileWords(
+                file.toString(),
+                List.of( "fallback" ) );
+
+            result.add( "bird" );
+
+            assertEquals(
+                List.of( "cat", "dog", "bird" ),
+                result );
+        }
+        finally
+        {
+            Files.deleteIfExists( file );
+        }
+    }
+
+    public void testIndependentWordLists()
+    {
+        State first = new State();
+
+        String original = first.getCurrentWord();
+
+        for (int i = 0; i < 10; i++)
+        {
+            new State();
+
+            assertEquals(
+                original,
+                first.getCurrentWord() );
+        }
+    }
+
+    // --------------------------------------------------
+    // Additional high score tests
+    // --------------------------------------------------
+
+    public void testHighScorePrioritizesWords()
+        throws BackingStoreException
+    {
+        Preferences preferences = createTestPreferences();
+
+        try
+        {
+            State state = new State( preferences );
+
+            finishRoundWithWords(
+                state,
+                Difficulty.EASY,
+                1 );
+
+            assertEquals(
+                1,
+                state.getHighScore( Difficulty.EASY ) );
+
+            assertEquals(
+                100.0,
+                state.getHighScoreAccuracy( Difficulty.EASY ),
+                0.000001 );
+
+            finishRoundWithWords(
+                state,
+                Difficulty.EASY,
+                2,
+                1 );
+
+            assertEquals(
+                2,
+                state.getHighScore( Difficulty.EASY ) );
+
+            assertTrue(
+                state.getHighScoreAccuracy(
+                    Difficulty.EASY ) < 100.0 );
+        }
+        finally
+        {
+            removeTestPreferences( preferences );
+        }
+    }
+
+    public void testZeroWordsHighScore()
+        throws BackingStoreException
+    {
+        Preferences preferences = createTestPreferences();
+
+        try
+        {
+            State state = new State( preferences );
+
+            finishRoundWithWords(
+                state,
+                Difficulty.EASY,
+                0 );
+
+            assertEquals(
+                0,
+                state.getHighScore( Difficulty.EASY ) );
+
+            assertNull(
+                preferences.get(
+                    "highScore.EASY",
+                    null ) );
+
+            assertNull(
+                preferences.get(
+                    "highScore.EASY.accuracy",
+                    null ) );
+        }
+        finally
+        {
+            removeTestPreferences( preferences );
+        }
+    }
+
+    public void testEqualHighScore()
+        throws BackingStoreException
+    {
+        Preferences preferences = createTestPreferences();
+
+        try
+        {
+            State state = new State( preferences );
+
+            finishRoundWithWords(
+                state,
+                Difficulty.EASY,
+                2 );
+
+            finishRoundWithWords(
+                state,
+                Difficulty.EASY,
+                2 );
+
+            assertEquals(
+                2,
+                state.getHighScore( Difficulty.EASY ) );
+
+            assertEquals(
+                100.0,
+                state.getHighScoreAccuracy( Difficulty.EASY ),
+                0.000001 );
+        }
+        finally
+        {
+            removeTestPreferences( preferences );
+        }
+    }
+
+    public void testInvalidStoredHighScore()
+        throws BackingStoreException
+    {
+        Preferences preferences = createTestPreferences();
+
+        try
+        {
+            preferences.put(
+                "highScore.EASY",
+                "invalid" );
+
+            preferences.put(
+                "highScore.EASY.accuracy",
+                "invalid" );
+
+            State state = new State( preferences );
+
+            assertEquals(
+                0,
+                state.getHighScore( Difficulty.EASY ) );
+
+            assertEquals(
+                0.0,
+                state.getHighScoreAccuracy( Difficulty.EASY ),
+                0.000001 );
+        }
+        finally
+        {
+            removeTestPreferences( preferences );
+        }
+    }
+
+    public void testAbandonedRoundDoesNotSaveHighScore()
+        throws BackingStoreException
+    {
+        Preferences preferences = createTestPreferences();
+
+        try
+        {
+            State state = new State( preferences );
+
+            state.confirm();
+            state.confirm();
+            state.update( 3.0 );
+            state.update( 0.5 );
+
+            typeCurrentWord( state );
+
+            assertEquals( 1, state.getWordsTyped() );
+
+            state.back();
+
+            assertEquals(
+                Screen.MAIN_MENU,
+                state.getScreen() );
+
+            assertEquals(
+                0,
+                state.getHighScore( Difficulty.EASY ) );
+
+            assertNull(
+                preferences.get(
+                    "highScore.EASY",
+                    null ) );
+        }
+        finally
+        {
+            removeTestPreferences( preferences );
+        }
+    }
+
+    // --------------------------------------------------
+    // Additional navigation tests
+    // --------------------------------------------------
+
+    public void testQuitFromMainMenu()
+    {
+        State state = new State();
+
+        state.moveSelection( 1 );
+        state.confirm();
+
+        assertFalse( state.isRunning() );
+    }
+
+    public void testBackFromDifficultyMenu()
+    {
+        State state = new State();
+
+        state.confirm();
+        state.back();
+
+        assertEquals( Screen.MAIN_MENU, state.getScreen() );
+        assertEquals( 0, state.getSelectedOption() );
+    }
+
+    public void testBackFromMainMenu()
+    {
+        State state = new State();
+
+        state.back();
+        state.endGeneration();
+
+        assertEquals( Screen.MAIN_MENU, state.getScreen() );
+        assertEquals( 0, state.getGeneration() );
+        assertTrue( state.isRunning() );
+    }
+
+    public void testBackFromTypingScreen()
+    {
+        State state = new State();
+
+        state.confirm();
+        state.confirm();
+        state.update( 3.0 );
+        state.update( 0.5 );
+
+        assertEquals( Screen.TYPING, state.getScreen() );
+
+        state.back();
+
+        assertEquals( Screen.MAIN_MENU, state.getScreen() );
+        assertEquals( 0, state.getSelectedOption() );
+        assertEquals( 0.0, state.getCountDown(), 0.000001 );
+    }
+
+    public void testBackFromResultsScreen()
+    {
+        State state = new State();
+
+        state.confirm();
+        state.confirm();
+        state.update( 3.0 );
+        state.update( 0.5 );
+        state.update( 15.0 );
+
+        assertEquals( Screen.RESULTS, state.getScreen() );
+
+        state.back();
+
+        assertEquals( Screen.MAIN_MENU, state.getScreen() );
+        assertEquals( 0, state.getSelectedOption() );
+        assertEquals( 0.0, state.getCountDown(), 0.000001 );
+    }
+
+    public void testConfirmIgnoredDuringCountdown()
+    {
+        State state = new State();
+
+        state.confirm();
+        state.confirm();
+
+        state.confirm();
+
+        assertEquals( Screen.COUNTDOWN, state.getScreen() );
+        assertEquals( 3.0, state.getCountDown(), 0.000001 );
+    }
+
+    public void testConfirmIgnoredDuringGoScreen()
+    {
+        State state = new State();
+
+        state.confirm();
+        state.confirm();
+        state.update( 3.0 );
+
+        state.confirm();
+
+        assertEquals( Screen.GO_SCREEN, state.getScreen() );
+        assertEquals( 0.5, state.getCountDown(), 0.000001 );
+    }
+
+    public void testPartialCountdown()
+    {
+        State state = new State();
+
+        state.confirm();
+        state.confirm();
+
+        state.update( 1.0 );
+
+        assertEquals( Screen.COUNTDOWN, state.getScreen() );
+        assertEquals( 2.0, state.getCountDown(), 0.000001 );
+
+        state.update( 2.0 );
+        state.update( 0.25 );
+
+        assertEquals( Screen.GO_SCREEN, state.getScreen() );
+        assertEquals( 0.25, state.getCountDown(), 0.000001 );
+
+        state.update( 0.25 );
+        state.update( 5.0 );
+
+        assertEquals( Screen.TYPING, state.getScreen() );
+        assertEquals( 10.0, state.getCountDown(), 0.000001 );
+    }
+
+    // --------------------------------------------------
+    // Helper methods
+    // --------------------------------------------------
+
+    private char incorrectCharacter( char expected )
+    { return expected == 'x' ? 'y' : 'x'; }
+
+    private void typeCurrentWord( State state )
+    {
+        String word = state.getCurrentWord();
+
+        for (char character : word.toCharArray())
+        {
+            state.type( character );
+        }
+    }
+
+    private Preferences createTestPreferences()
+    { return Preferences
+        .userNodeForPackage( StateTest.class )
+        .node( "high-score-test-" + UUID.randomUUID() ); }
+
+    private void removeTestPreferences(
+        Preferences preferences )
+        throws BackingStoreException
+    {
+        Preferences parent = preferences.parent();
+
+        preferences.removeNode();
+        parent.flush();
+    }
+
+    private void finishRoundWithWords(
+        State state,
+        Difficulty difficulty,
+        int words )
+    { finishRoundWithWords(
+        state,
+        difficulty,
+        words,
+        0 ); }
+
+    private void finishRoundWithWords(
+        State state,
+        Difficulty difficulty,
+        int words,
+        int errors )
     {
         state.setDifficulty( difficulty );
+
         if ( state.getScreen() == Screen.RESULTS )
         {
             state.confirm();
         }
+
         state.confirm();
         state.confirm();
         state.update( 3.0 );
@@ -411,19 +1111,18 @@ public class StateTest extends BaseTest
 
         for (int i = 0; i < errors; i++)
         {
-            state.type( 'x' );
+            state.type(
+                incorrectCharacter(
+                    state.getCurrentWord().charAt( 0 ) ) );
         }
 
         for (int i = 0; i < words; i++)
         {
-            for (char character : state.getCurrentWord().toCharArray())
-            {
-                state.type( character );
-            }
+            typeCurrentWord( state );
         }
 
         state.update( 15.0 );
+
         assertEquals( Screen.RESULTS, state.getScreen() );
     }
-
 }
